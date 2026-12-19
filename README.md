@@ -1,5 +1,7 @@
 # Monte Carlo Options Pricer with Variance Reduction and Exotic Payoffs
 
+**Live demo: [mc-pricer.vercel.app](https://mc-pricer.vercel.app/)**: simulate price paths live, watch the estimate converge, compare variance reduction, and price barrier and Asian options.
+
 A Monte Carlo pricing framework for European, Asian, and barrier options under risk-neutral Geometric Brownian Motion. Built as the second project in a quantitative finance portfolio. Validates against an independent closed-form Black-Scholes implementation, demonstrates antithetic and control variate variance reduction, and prices exotic options that have no closed-form solution.
 
 ## Highlights
@@ -209,4 +211,4 @@ Part of a broader quantitative finance project portfolio. Project 1 (closed-form
 
 ## Interactive explainer
 
-`site/` is a static web page that explains this project interactively, with the core calculations ported to JavaScript and checked against the Python/Excel outputs. Run it locally with `cd site && python3 -m http.server 8000`; `vercel.json` deploys it as a static site.
+Live at **[mc-pricer.vercel.app](https://mc-pricer.vercel.app/)**. `site/` is a static web page that explains this project interactively, with the core calculations ported to JavaScript and checked against the Python/Excel outputs. Run it locally with `cd site && python3 -m http.server 8000`; `vercel.json` deploys it as a static site.

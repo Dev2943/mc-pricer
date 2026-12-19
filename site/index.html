@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monte Carlo Options Pricer · Dev Golakiya</title>
+<meta name="description" content="Simulate thousands of stock-price futures in your browser, price options from them, cut the error with variance reduction, and price Asian and barrier options that have no formula.">
+<meta name="author" content="Dev Golakiya">
+<meta name="theme-color" content="#09090B">
+<meta property="og:title" content="Monte Carlo Options Pricer with Variance Reduction">
+<meta property="og:description" content="Simulate stock-price paths live, watch the estimate converge, and price exotic options that have no closed form.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090B'/%3E%3Cpath d='M8 34 L18 30 L26 36 L36 22 L46 26 L56 14' stroke='%2358D68D' stroke-width='3' fill='none'/%3E%3Cpath d='M8 34 L18 38 L26 34 L36 44 L46 40 L56 50' stroke='%23FF6B6B' stroke-width='3' fill='none'/%3E%3Cpath d='M8 34 L18 33 L26 30 L36 33 L46 30 L56 32' stroke='%23BFE3FF' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .paths-wrap { position: relative; }
+  .paths-wrap canvas { height: 300px; border-radius: 12px; background: rgba(255,255,255,.015); }
+  @media (max-width: 600px) { .paths-wrap canvas { height: 240px; } }
+  .vr-row { display: grid; grid-template-columns: 170px 1fr 92px; gap: 10px; align-items: center; font-size: .86rem; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .vr-row:last-child { border-bottom: 0; }
+  .vr-row .bar { height: 14px; border-radius: 4px; background: var(--ice); min-width: 2px; transition: width .4s; }
+  .vr-row .v { font-family: var(--mono); font-size: .82rem; text-align: right; color: var(--ink); }
+  .vr-row .n { color: var(--ink-2); }
+  .vr-row .n small { display: block; color: var(--ink-3); font-size: .74rem; }
+  @media (max-width: 520px) { .vr-row { grid-template-columns: 110px 1fr 70px; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#simulate">Skip to the simulator</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="https://github.com/Dev2943" target="_blank" rel="noopener noreferrer"><span class="dot" aria-hidden="true"></span>Dev Golakiya</a>
+    <nav aria-label="Sections">
+      <a href="#simulate">Simulate</a>
+      <a href="#variance">Variance reduction</a>
+      <a href="#exotics">Exotic options</a>
+      <a href="#learned">What I learned</a>
+    </nav>
+    <a class="pill" href="https://github.com/Dev2943/mc-pricer" target="_blank" rel="noopener noreferrer">Code ↗</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <p class="eyebrow">Python · NumPy · Monte Carlo methods</p>
+    <h1>Monte Carlo Options Pricer</h1>
+    <p class="lede">When an option has no neat formula, you can still price it: <strong>simulate thousands of possible futures</strong> for the stock, work out what the option pays in each one, and average. This project does that for ordinary, <strong>Asian</strong> and <strong>barrier</strong> options, checks itself against Black-Scholes, and uses two tricks that make the answer far more precise for the same work. The simulations below run in your browser with the project's algorithms.</p>
+    <div class="status" id="status" role="status">Loading…</div>
+    <dl class="stats">
+      <div><dt>variance removed</dt><dd>~85%</dd><span>control variate, ATM call</span></div>
+      <div><dt>worth</dt><dd>~7×</dd><span>more paths, for free</span></div>
+      <div><dt>option types</dt><dd>3</dd><span>European, Asian, barrier</span></div>
+      <div><dt>tests passing</dt><dd>13</dd><span>incl. exact limit-case checks</span></div>
+    </dl>
+  </section>
+
+  <section class="block" id="simulate">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Price an option by simulating the future</h2>
+        <p>Each line is one possible path for the stock over the option's life, drawn from the same random model Black-Scholes assumes. The option's price is the <strong>average discounted payoff</strong> across all of them. More paths, smaller error: the error shrinks like 1/√N, so 4× the paths halves it.</p>
+      </div>
+      <div class="split">
+        <div class="card ctl">
+          <div class="seg" id="type"><button type="button" data-v="call" aria-pressed="true">Call</button><button type="button" data-v="put" aria-pressed="false">Put</button></div>
+          <div class="slider"><div class="lab"><span>Stock price S</span><output for="S"></output></div><input type="range" id="S" min="50" max="150" step="1" value="100"></div>
+          <div class="slider"><div class="lab"><span>Strike K</span><output for="K"></output></div><input type="range" id="K" min="50" max="150" step="1" value="100"></div>
+          <div class="slider"><div class="lab"><span>Years to expiry T</span><output for="T"></output></div><input type="range" id="T" min="0.1" max="3" step="0.05" value="1"></div>
+          <div class="slider"><div class="lab"><span>Volatility σ</span><output for="sig"></output></div><input type="range" id="sig" min="0.05" max="0.8" step="0.01" value="0.2"></div>
+          <div class="slider"><div class="lab"><span>Rate r</span><output for="r"></output></div><input type="range" id="r" min="0" max="0.1" step="0.005" value="0.05"></div>
+          <div class="slider"><div class="lab"><span>Number of paths N</span><output for="N"></output></div><input type="range" id="N" min="2" max="5.3" step="0.1" value="4"></div>
+          <button class="primary" type="button" id="rerun">New random draw</button>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <h3>Sample paths <span class="muted" id="paths-cap"></span></h3>
+            <div class="paths-wrap"><canvas id="paths" aria-label="Simulated stock price paths fanning out from today's price" role="img"></canvas></div>
+            <dl class="kpis mt" id="sim-kpis"></dl>
+          </div>
+          <div class="card">
+            <h3>The estimate settles as paths are added <span class="muted">95% band, log scale of N</span></h3>
+            <div class="chart" id="conv"></div>
+            <div id="conv-legend"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="variance">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Variance reduction: a sharper answer from the same work</h2>
+        <p><strong>Antithetic variates</strong> pair every random draw with its mirror image, so lucky and unlucky draws cancel. A <strong>control variate</strong> uses something whose true average is known (here the discounted stock price, which must average today's price) and corrects the estimate by how far that drifted. Run each method 60 times on the option above and compare the spread.</p>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3>60 independent estimates per method <span class="muted">each dot is one full run</span></h3>
+          <div class="chart" id="spread"></div>
+          <div id="spread-legend"></div>
+          <button class="ghost mt" type="button" id="rerun-vr">Run again</button>
+        </div>
+        <div class="card">
+          <h3>Variance left, versus plain Monte Carlo</h3>
+          <div id="vr-bars"></div>
+          <div class="callout mt" id="vr-note"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="exotics">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Options with no formula</h2>
+        <p>A <strong>down-and-out barrier call</strong> dies if the stock ever touches the barrier. An <strong>Asian call</strong> pays on the average price over the year, not the final one. Neither has a dependable closed form, so simulation is the tool. Paths here are monitored daily (252 steps). Move the barrier and watch paths get knocked out.</p>
+      </div>
+      <div class="split">
+        <div class="card ctl">
+          <div class="slider"><div class="lab"><span>Barrier B</span><output for="B"></output></div><input type="range" id="B" min="50" max="99" step="1" value="85"></div>
+          <dl class="kpis" id="ex-kpis"></dl>
+          <p class="note">Uses S, K, T, σ and r from the simulator above, 20,000 daily-monitored paths.</p>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <h3>Barrier paths <span class="muted"><span class="up-t">alive</span> · <span class="dn-t">knocked out</span></span></h3>
+            <div class="paths-wrap"><canvas id="bpaths" role="img" aria-label="Paths that touch the barrier are drawn in red"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>Barrier price across barrier levels</h3>
+            <div class="chart" id="bcurve"></div>
+            <div id="bcurve-legend"></div>
+            <p class="note">Flat at the vanilla price when the barrier is far away, then collapsing as it nears today's price: the narrow "in-play zone".</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="learned">
+    <div class="wrap">
+      <div class="sec-head"><h2>What the project found</h2></div>
+      <div class="grid2">
+        <div class="card">
+          <ul class="dots">
+            <li><b>Combining both tricks is worse than the control variate alone.</b> Antithetic pairing already removes the variance the control variate would have targeted. You can see it in the bars above.</li>
+            <li><b>The antithetic standard-error trap.</b> Treating paired draws as independent hides the improvement; the error must be computed over pair averages. The code does that.</li>
+            <li><b>Exotics are validated by collapsing to known cases.</b> An Asian option with one monitoring date is a European option, and must match it exactly with the same random numbers; a barrier far below spot must match vanilla.</li>
+            <li><b>Daily monitoring slightly overprices</b> versus continuous monitoring, because a path can dip below the barrier between checks. Broadie-Glasserman-Kou correct for it.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>From the repo <span class="tag-real">project output</span></h3>
+          <figure class="fig"><img src="img/mc_convergence.png" alt="Standard error against number of paths for four estimators: all fall like one over root N, control variate lowest" loading="lazy" width="1484" height="962"></figure>
+          <p class="fig-cap">Standard error vs paths, <code>plot_mc_convergence.py</code>. Parallel 1/√N lines, shifted down by variance reduction.</p>
+        </div>
+      </div>
+      <div class="card mt">
+        <h3>How this page matches the Python</h3>
+        <p>The pricers here are a port of <code>monte_carlo.py</code> and <code>exotics.py</code>. Fed the same random numbers as NumPy, every estimator (plain, antithetic, control variate, both, Asian, barrier) reproduces the Python price and standard error <strong>to within 1e-13</strong>. Your browser uses its own random generator, so individual runs differ, exactly as two runs with different seeds would.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <span>Built by <a href="https://github.com/Dev2943" target="_blank" rel="noopener noreferrer">Dev Golakiya</a>. Simulations run in your browser; nothing is sent anywhere.</span>
+  <a href="https://github.com/Dev2943/mc-pricer" target="_blank" rel="noopener noreferrer">github.com/Dev2943/mc-pricer ↗</a>
+</footer>
+<noscript><p class="wrap">This page runs simulations in your browser and needs JavaScript.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -206,3 +206,7 @@ barrier = price_barrier_down_out_call(
 ---
 
 Part of a broader quantitative finance project portfolio. Project 1 (closed-form Black-Scholes + Greeks + IV solver): [bsm-pricer](https://github.com/Dev2943/bsm-pricer). Next: factor models or risk analytics.
+
+## Interactive explainer
+
+`site/` is a static web page that explains this project interactively, with the core calculations ported to JavaScript and checked against the Python/Excel outputs. Run it locally with `cd site && python3 -m http.server 8000`; `vercel.json` deploys it as a static site.
